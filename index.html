@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <!-- 홈 화면에 추가 (아이폰 · 안드로이드): 주소창 없이 앱처럼 · 아이콘 · 이름 -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="좀비 스매시">
+    <link rel="apple-touch-icon" href="icon-180.png">
+    <link rel="icon" type="image/png" href="icon-192.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#121016">
+    <title>Zombie Smash</title>
+    <style>
+      html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #121016;
+        touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
+      #unity-canvas { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; background: #121016; outline: none; }
+      #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+        background: #121016; color: #f2b827; font: bold 42px/1.2 "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; letter-spacing: 2px; z-index: 5; }
+      #loading small { color: #a49eb0; font-size: 16px; letter-spacing: 0; font-weight: normal; }
+      #bar { width: min(420px, 70vw); height: 14px; background: #2b2833; border: 3px solid #000; }
+      #fill { width: 0%; height: 100%; background: #f2b827; transition: width .2s; }
+      #rotate { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 14px;
+        background: rgba(18,16,22,.96); color: #fff; font: bold 22px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; z-index: 10; text-align: center; }
+      #rotate span { font-size: 64px; }
+      @media (orientation: portrait) { body.mobile #rotate { display: flex; } }
+      /* 아이폰 사파리: 「홈 화면에 추가」 안내 (앱으로 열면 안 뜸) */
+      #a2hs { position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 12; display: none;
+        align-items: center; gap: 12px; max-width: 92vw; padding: 10px 12px 10px 16px; background: #1d1a24; border: 3px solid #000;
+        box-shadow: 0 0 0 3px #f2b827; color: #fff; font: bold 15px/1.35 "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+      #a2hs b { color: #f2b827; }
+      #a2hs button { flex: none; width: 34px; height: 34px; border: 2px solid #000; background: #f2b827; color: #121016; font: bold 18px sans-serif; }
+      #warn { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); background: #d6343f; color: #fff; padding: 8px 16px;
+        font: bold 15px sans-serif; display: none; z-index: 11; border: 3px solid #000; }
+    </style>
+  </head>
+  <body>
+    <canvas id="unity-canvas" tabindex="-1"></canvas>
+    <div id="loading">ZOMBIE SMASH<div id="bar"><div id="fill"></div></div><small id="ltext">불러오는 중...</small></div>
+    <div id="rotate"><span>📱↻</span>폰을 가로로 돌려 주세요</div>
+    <div id="warn"></div>
+    <div id="a2hs"><span>📲 아래 <b>공유</b> 버튼 → <b>「홈 화면에 추가」</b> 하면<br>주소창 없이 앱처럼 꽉 찬 화면으로 할 수 있어요</span><button id="a2hsx" aria-label="닫기">✕</button></div>
+    <script>
+      var isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+      if (isMobile) document.body.classList.add("mobile");
+      var canvas = document.querySelector("#unity-canvas");
+
+      function unityShowBanner(msg, type) {
+        if (type !== "error") { console.warn(msg); return; }   // 경고는 화면에 안 띄움
+        var w = document.querySelector("#warn");
+        w.textContent = msg; w.style.display = "block";
+      }
+
+      var buildUrl = "Build";
+      var loaderUrl = buildUrl + "/WebGL.loader.js";
+      var config = {
+        dataUrl: buildUrl + "/WebGL.data.unityweb",
+        frameworkUrl: buildUrl + "/WebGL.framework.js.unityweb",
+        codeUrl: buildUrl + "/WebGL.wasm.unityweb",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: "DefaultCompany",
+        productName: "Zombie Smash",
+        productVersion: "0.1",
+        showBanner: unityShowBanner,
+      };
+      // 해상도: PC 는 최대 1.5배
+      // 폰: 화면 높이가 약 720 이 되게만 (폴드 바깥 화면처럼 작은 화면은 더 선명하게 · 큰 화면은 가볍게)
+      var dpr = window.devicePixelRatio || 1;
+      config.devicePixelRatio = isMobile ? Math.min(dpr, Math.max(1, 720 / Math.max(1, Math.min(window.innerWidth, window.innerHeight)))) : Math.min(dpr, 1.5);
+
+      // 폰: 처음 화면을 누르면 전체 화면 + 가로로 고정 (안드로이드)
+      if (isMobile) {
+        var goFull = function () {
+          var el = document.documentElement;
+          var req = el.requestFullscreen || el.webkitRequestFullscreen;
+          if (req && !document.fullscreenElement) {
+            try {
+              var p = req.call(el);
+              if (p && p.then) p.then(function () { if (screen.orientation && screen.orientation.lock) screen.orientation.lock("landscape").catch(function () {}); }).catch(function () {});
+            } catch (e) {}
+          }
+        };
+        document.addEventListener("touchend", goFull, { passive: true });
+      }
+      // 아이폰 · 아이패드 사파리: 「홈 화면에 추가」 안내 (이미 앱으로 열었거나 · 다른 사이트 안 (itch.io) 이거나 · 닫은 적 있으면 안 띄움)
+      (function () {
+        var ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+        var standalone = window.navigator.standalone === true || (window.matchMedia && matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches);
+        var top = false; try { top = window.top === window.self; } catch (e) {}
+        var seen = false; try { seen = localStorage.getItem("zs.a2hs") === "1"; } catch (e) {}
+        if (!ios || standalone || !top || seen) return;
+        var box = document.querySelector("#a2hs");
+        box.style.display = "flex";
+        document.querySelector("#a2hsx").addEventListener("click", function () {
+          box.style.display = "none";
+          try { localStorage.setItem("zs.a2hs", "1"); } catch (e) {}
+        });
+        setTimeout(function () { box.style.display = "none"; }, 20000);   // 20초 뒤 저절로 사라짐 (다음에 또 뜸)
+      })();
+      // 길게 누르기 메뉴 · 두 손가락 확대 막기
+      document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+      document.addEventListener("gesturestart", function (e) { e.preventDefault(); });
+
+      var script = document.createElement("script");
+      script.src = loaderUrl;
+      script.onload = function () {
+        createUnityInstance(canvas, config, function (progress) {
+          document.querySelector("#fill").style.width = Math.round(100 * progress) + "%";
+          document.querySelector("#ltext").textContent = progress < 0.9 ? "불러오는 중... " + Math.round(100 * progress) + "%" : "준비하는 중...";
+        }).then(function (unityInstance) {
+          document.querySelector("#loading").style.display = "none";
+          canvas.focus();
+        }).catch(function (message) {
+          alert(message);
+        });
+      };
+      document.body.appendChild(script);
+    </script>
+  </body>
+</html>
