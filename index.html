@@ -100,6 +100,16 @@
         });
         setTimeout(function () { box.style.display = "none"; }, 20000);   // 20초 뒤 저절로 사라짐 (다음에 또 뜸)
       })();
+      // PC 전체 화면: ESC 가 바로 창을 줄이지 않고 게임으로 가게 (크롬 · 엣지 · 웨일 — ESC 를 길게 누르면 전체 화면이 풀림)
+      if (!isMobile && navigator.keyboard && navigator.keyboard.lock) {
+        var lockEsc = function () {
+          try {
+            if (document.fullscreenElement) navigator.keyboard.lock(["Escape"]).catch(function () {});
+            else navigator.keyboard.unlock();
+          } catch (e) {}
+        };
+        document.addEventListener("fullscreenchange", lockEsc);
+      }
       // 길게 누르기 메뉴 · 두 손가락 확대 막기
       document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
       document.addEventListener("gesturestart", function (e) { e.preventDefault(); });
