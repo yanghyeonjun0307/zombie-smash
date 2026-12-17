@@ -100,15 +100,26 @@
         });
         setTimeout(function () { box.style.display = "none"; }, 20000);   // 20초 뒤 저절로 사라짐 (다음에 또 뜸)
       })();
-      // PC 전체 화면: ESC 가 바로 창을 줄이지 않고 게임으로 가게 (크롬 · 엣지 · 웨일 — ESC 를 길게 누르면 전체 화면이 풀림)
+      // PC 전체 화면: ESC 가 바로 창을 줄이지 않고 게임으로 가게 (크롬 · 엣지 · 웨일 — ESC 를 2초 길게 누르면 전체 화면이 풀림)
+      // F11 전체 화면에는 안 됨 → 게임 안 설정의 「전체 화면」 이나 아래 버튼으로 들어가야 함
       if (!isMobile && navigator.keyboard && navigator.keyboard.lock) {
         var lockEsc = function () {
-          try {
-            if (document.fullscreenElement) navigator.keyboard.lock(["Escape"]).catch(function () {});
-            else navigator.keyboard.unlock();
-          } catch (e) {}
+          try { navigator.keyboard.lock(["Escape"]).catch(function () {}); } catch (e) {}
         };
-        document.addEventListener("fullscreenchange", lockEsc);
+        document.addEventListener("fullscreenchange", function () {
+          if (document.fullscreenElement) lockEsc();
+          else { try { navigator.keyboard.unlock(); } catch (e) {} }
+        });
+        // 미리 걸어 두기 (전체 화면이 되는 순간부터 바로 적용)
+        document.addEventListener("pointerdown", lockEsc, { once: true });
+        // F11 (브라우저 전체 화면) 은 ESC 를 막을 수 없어서 → F11 을 누르면 페이지 전체 화면으로 대신 들어감
+        document.addEventListener("keydown", function (ev) {
+          if (ev.key !== "F11") return;
+          ev.preventDefault();
+          var el = document.documentElement;
+          if (document.fullscreenElement) { if (document.exitFullscreen) document.exitFullscreen(); }
+          else if (el.requestFullscreen) el.requestFullscreen().then(lockEsc).catch(function () {});
+        }, true);
       }
       // 길게 누르기 메뉴 · 두 손가락 확대 막기
       document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
